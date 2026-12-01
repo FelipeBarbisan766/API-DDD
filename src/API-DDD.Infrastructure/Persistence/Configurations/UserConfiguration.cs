@@ -46,7 +46,28 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .IsUnique()
             .HasDatabaseName(EmailUniqueIndexName);
 
+        ConfigureVerificationCode(builder);
         ConfigureExternalLogins(builder);
+    }
+
+    private static void ConfigureVerificationCode(EntityTypeBuilder<User> builder)
+    {
+        // Same table (Users): the code is a Value Object, so it has no table or Id of its own.
+        builder.OwnsOne(user => user.PendingVerificationCode, code =>
+        {
+            code.Property(verificationCode => verificationCode.CodeHash)
+                .HasColumnName("VerificationCodeHash")
+                .HasMaxLength(100);
+
+            code.Property(verificationCode => verificationCode.ExpiresAt)
+                .HasColumnName("VerificationCodeExpiresAt");
+
+            code.Property(verificationCode => verificationCode.RemainingAttempts)
+                .HasColumnName("VerificationCodeRemainingAttempts");
+
+            code.Property(verificationCode => verificationCode.IssuedAt)
+                .HasColumnName("VerificationCodeIssuedAt");
+        });
     }
 
     private static void ConfigureExternalLogins(EntityTypeBuilder<User> builder)

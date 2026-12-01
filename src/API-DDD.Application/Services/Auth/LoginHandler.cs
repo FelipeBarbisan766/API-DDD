@@ -1,47 +1,41 @@
-using API_DDD.Domain.Aggregates.Users;
-using API_DDD.Domain.Exceptions;
+using API_DDD.Domain.SeedWork;
 using API_DDD.Domain.Services;
-using API_DDD.Domain.ValueObjects;
 
 namespace API_DDD.Application.Services.Auth;
 
-
 public sealed class LoginHandler
 {
-    private const string InvalidCredentialsMessage = "Invalid email or password.";
-
-    private readonly IUserRepository _userRepository;
+    private readonly UserAuthenticator _userAuthenticator;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly IVerificationCodeGenerator _verificationCodeGenerator;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public LoginHandler(IUserRepository userRepository, IPasswordHasher passwordHasher)
+    public LoginHandler(
+        UserAuthenticator userAuthenticator,
+        IPasswordHasher passwordHasher,
+        IVerificationCodeGenerator verificationCodeGenerator,
+        IUnitOfWork unitOfWork)
     {
-        _userRepository = userRepository;
+        _userAuthenticator = userAuthenticator;
         _passwordHasher = passwordHasher;
+        _verificationCodeGenerator = verificationCodeGenerator;
+        _unitOfWork = unitOfWork;
     }
 
-    public async Task<AuthenticatedUserDto> HandleAsync(
+    public async Task<LoginResult> HandleAsync(
         LoginCommand command, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(command.Password))
-            throw new ForbiddenException(InvalidCredentialsMessage);
+        var user = await _userAuthenticator.AuthenticateAsync(
+            command.Email, command.Password, cancellationToken);
 
-        Email email;
-        try
-        {
-            email = Email.Create(command.Email);
-        }
-        catch (ValidationException)
-        {
-            throw new ForbiddenException(InvalidCredentialsMessage);
-        }
+        if (user.IsEmailConfirmed)
+            return LoginResult.Authenticated(new AuthenticatedUserDto(user.Id, user.Name, user.Email.Value));
 
-        var user = await _userRepository.GetByEmailAsync(email, cancellationToken);
+        user.TryIssueVerificationCode(_verificationCodeGenerator, _passwordHasher);
 
-        if (user is null || !user.VerifyPassword(command.Password, _passwordHasher))
-            throw new ForbiddenException(InvalidCredentialsMessage);
+        // Saving persists the code; the domain event is dispatched right after (AppDbContext).
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        user.EnsureCanLogin();
-
-        return new AuthenticatedUserDto(user.Id, user.Name, user.Email.Value);
+        return LoginResult.VerificationRequired();
     }
 }
