@@ -9,15 +9,18 @@ namespace API_DDD.Controllers;
 public sealed class AuthController : ControllerBase
 {
     private readonly LoginHandler _loginHandler;
+    private readonly VerifyCodeHandler _verifyCodeHandler;
     private readonly GoogleLoginHandler _googleLoginHandler;
     private readonly ICookieAuthService _cookieAuthService;
 
     public AuthController(
         LoginHandler loginHandler,
+        VerifyCodeHandler verifyCodeHandler,
         GoogleLoginHandler googleLoginHandler,
         ICookieAuthService cookieAuthService)
     {
         _loginHandler = loginHandler;
+        _verifyCodeHandler = verifyCodeHandler;
         _googleLoginHandler = googleLoginHandler;
         _cookieAuthService = cookieAuthService;
     }
@@ -25,8 +28,21 @@ public sealed class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
     {
-        var user = await _loginHandler.HandleAsync(
+        var result = await _loginHandler.HandleAsync(
             new LoginCommand(request.Email, request.Password), cancellationToken);
+
+        if (result.RequiresVerification)
+            return Accepted(new VerificationRequiredResponse(RequiresVerification: true));
+
+        await _cookieAuthService.SignInAsync(result.User!);
+        return NoContent();
+    }
+
+    [HttpPost("verify-code")]
+    public async Task<IActionResult> VerifyCode(VerifyCodeRequest request, CancellationToken cancellationToken)
+    {
+        var user = await _verifyCodeHandler.HandleAsync(
+            new VerifyCodeCommand(request.Email, request.Password, request.Code), cancellationToken);
 
         await _cookieAuthService.SignInAsync(user);
         return NoContent();
@@ -51,5 +67,9 @@ public sealed class AuthController : ControllerBase
 }
 
 public sealed record LoginRequest(string Email, string Password);
+
+public sealed record VerifyCodeRequest(string Email, string Password, string Code);
+
+public sealed record VerificationRequiredResponse(bool RequiresVerification);
 
 public sealed record GoogleLoginRequest(string IdToken);

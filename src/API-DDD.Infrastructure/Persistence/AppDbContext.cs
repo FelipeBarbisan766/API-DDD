@@ -11,14 +11,38 @@ public class AppDbContext : DbContext, IUnitOfWork
 {
     private const string GenericUniqueViolationMessage = "A record with the same unique value already exists.";
 
-    public AppDbContext(DbContextOptions<AppDbContext> options)
+    private readonly IDomainEventDispatcher _domainEventDispatcher;
+
+    public AppDbContext(DbContextOptions<AppDbContext> options, IDomainEventDispatcher domainEventDispatcher)
         : base(options)
     {
+        _domainEventDispatcher = domainEventDispatcher;
     }
 
     public DbSet<User> Users => Set<User>();
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        var aggregates = GetAggregatesWithDomainEvents();
+        var domainEvents = aggregates.SelectMany(aggregate => aggregate.DomainEvents).ToList();
+
+        var affectedRows = await SaveChangesTranslatingConflictsAsync(cancellationToken);
+
+        // Events only leave after the data is safely stored.
+        aggregates.ForEach(aggregate => aggregate.ClearDomainEvents());
+        await _domainEventDispatcher.DispatchAsync(domainEvents, cancellationToken);
+
+        return affectedRows;
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        base.OnModelCreating(modelBuilder);
+    }
+
+    private async Task<int> SaveChangesTranslatingConflictsAsync(CancellationToken cancellationToken)
     {
         try
         {
@@ -30,11 +54,12 @@ public class AppDbContext : DbContext, IUnitOfWork
         }
     }
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    private List<AggregateRoot> GetAggregatesWithDomainEvents()
     {
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
-
-        base.OnModelCreating(modelBuilder);
+        return ChangeTracker.Entries<AggregateRoot>()
+            .Select(entry => entry.Entity)
+            .Where(aggregate => aggregate.DomainEvents.Count > 0)
+            .ToList();
     }
 
     private static bool IsUniqueConstraintViolation(DbUpdateException exception)

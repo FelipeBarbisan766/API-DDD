@@ -19,6 +19,7 @@ public class User : AggregateRoot, IAuditable, ISoftDeletable
     public DateTime? DeletedAt { get; private set; }
     public DateTime? EmailConfirmedAt { get; private set; }
     public bool IsActive { get; private set; }
+    public VerificationCode? PendingVerificationCode { get; private set; }
 
     public IReadOnlyCollection<ExternalLogin> ExternalLogins => _externalLogins.AsReadOnly();
 
@@ -51,7 +52,7 @@ public class User : AggregateRoot, IAuditable, ISoftDeletable
 
         AddDomainEvent(new UserCreatedEvent(Id, Name, email.Value));
     }
-    
+
     public static User CreateFromVerifiedExternalLogin(
         string name, string? surname, Email email, ExternalLogin externalLogin)
     {
@@ -87,6 +88,7 @@ public class User : AggregateRoot, IAuditable, ISoftDeletable
 
         Email = newEmail;
         EmailConfirmedAt = null;
+        PendingVerificationCode = null;
         UpdatedAt = DateTime.UtcNow;
     }
 
@@ -103,7 +105,7 @@ public class User : AggregateRoot, IAuditable, ISoftDeletable
     {
         return Password is not null && Password.Matches(plainPassword, hasher);
     }
-    
+
     public void LinkVerifiedExternalLogin(ExternalLogin externalLogin)
     {
         if (externalLogin is null)
@@ -135,6 +137,37 @@ public class User : AggregateRoot, IAuditable, ISoftDeletable
 
         EmailConfirmedAt = DateTime.UtcNow;
         UpdatedAt = EmailConfirmedAt;
+        PendingVerificationCode = null;
+    }
+    
+    public bool TryIssueVerificationCode(IVerificationCodeGenerator generator, IPasswordHasher hasher)
+    {
+        if (IsEmailConfirmed) return false;
+
+        if (PendingVerificationCode is { IsUsable: true, CanBeReissued: false }) return false;
+
+        var plainCode = generator.Generate();
+        PendingVerificationCode = VerificationCode.Issue(plainCode, hasher);
+
+        AddDomainEvent(new VerificationCodeIssuedEvent(
+            Id, Name, Email.Value, plainCode, PendingVerificationCode.ExpiresAt));
+
+        return true;
+    }
+    
+    public bool ConfirmEmailWithCode(string plainCode, IPasswordHasher hasher)
+    {
+        if (IsEmailConfirmed || PendingVerificationCode is not { IsUsable: true })
+            return false;
+
+        if (!PendingVerificationCode.Matches(plainCode, hasher))
+        {
+            PendingVerificationCode = PendingVerificationCode.ConsumeAttempt();
+            return false;
+        }
+
+        ConfirmEmail();
+        return true;
     }
 
     public void Enable()
