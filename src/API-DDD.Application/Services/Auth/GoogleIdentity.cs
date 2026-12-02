@@ -5,4 +5,5 @@ public sealed record GoogleIdentity(
     string Email,
     bool IsEmailVerified,
     string? GivenName,
-    string? FamilyName);
+    string? FamilyName,
+    string? PictureUrl = null);

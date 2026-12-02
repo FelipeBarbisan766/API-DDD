@@ -32,7 +32,8 @@ public sealed class GoogleTokenValidator : IGoogleTokenValidator
                 payload.Email,
                 payload.EmailVerified,
                 payload.GivenName,
-                payload.FamilyName);
+                payload.FamilyName,
+                PictureUrl: payload.Picture);
         }
         catch (InvalidJwtException)
         {

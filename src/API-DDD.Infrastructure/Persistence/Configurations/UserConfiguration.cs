@@ -96,6 +96,11 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
                 .HasDatabaseName(ExternalLoginUniqueIndexName);
         });
 
+        builder.Property(user => user.ProfileImage)
+            .HasConversion(image => image!.FileName, fileName => ProfileImage.Create(fileName))
+            .HasColumnName("ProfileImageFileName")
+            .HasMaxLength(ProfileImage.MaxFileNameLength);
+        
         builder.Navigation(user => user.ExternalLogins)
             .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
