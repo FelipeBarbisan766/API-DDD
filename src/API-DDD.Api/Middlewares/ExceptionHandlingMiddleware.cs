@@ -1,5 +1,6 @@
 using System.Text.Json;
 using API_DDD.Domain.Exceptions;
+using API_DDD.Infrastructure.Images;
 
 namespace API_DDD.Middlewares;
 
@@ -53,6 +54,7 @@ public class ExceptionHandlingMiddleware
 
     private static int ResolveStatusCode(Exception exception) => exception switch
     {
+        UnauthorizedException => StatusCodes.Status401Unauthorized,
         NotFoundException => StatusCodes.Status404NotFound,
         ForbiddenException => StatusCodes.Status403Forbidden,
         ConflictException => StatusCodes.Status409Conflict,

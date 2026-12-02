@@ -89,6 +89,7 @@ public static class DependencyInjection
         services.Configure<LocalImageStorageOptions>(options =>
             options.RootPath = Path.Combine(environment.ContentRootPath, "wwwroot", "uploads"));
 
+        services.AddSingleton<IProfileImageUrlResolver, PublicProfileImageUrlResolver>();
         services.AddSingleton<IProfileImageProcessor, SkiaProfileImageProcessor>();
         services.AddSingleton<IProfileImageStorage, LocalImageStorage>();
 

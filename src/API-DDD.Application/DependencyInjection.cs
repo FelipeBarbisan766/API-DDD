@@ -1,6 +1,7 @@
 using API_DDD.Application.EventHandlers;
 using API_DDD.Application.Services.Auth;
 using API_DDD.Application.Services.Images;
+using API_DDD.Application.Services.Users;
 using API_DDD.Domain.Aggregates.Events;
 using API_DDD.Domain.SeedWork;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,7 +21,7 @@ public static class DependencyInjection
 
         services.AddScoped<ProfileImageUpdater>();
         services.AddScoped<UploadProfileImageHandler>();
-
+        services.AddScoped<GetMeHandler>();
         services.AddScoped<IDomainEventHandler<VerificationCodeIssuedEvent>, SendVerificationCodeEmailHandler>();
 
         return services;
