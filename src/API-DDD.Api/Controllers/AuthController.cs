@@ -1,5 +1,8 @@
 using API_DDD.Application.Services.Auth;
+using API_DDD.Application.Services.Users;
+using API_DDD.Extensions;
 using API_DDD.Infrastructure.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API_DDD.Controllers;
@@ -63,6 +66,20 @@ public sealed class AuthController : ControllerBase
     {
         await _cookieAuthService.SignOutAsync();
         return NoContent();
+    }
+    
+    [Authorize]
+    [HttpGet("me")]
+    [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<UserProfileDto>> GetMe(
+        [FromServices] GetMeHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetMeQuery(User.GetUserId());
+        var profile = await handler.HandleAsync(query, cancellationToken);
+
+        return Ok(profile);
     }
 }
 

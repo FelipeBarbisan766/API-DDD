@@ -42,4 +42,8 @@ namespace API_DDD.Domain.Exceptions
             Errors = errors ?? new Dictionary<string, string[]>();
         }
     }
+    public sealed class UnauthorizedException : AppException
+    {
+        public UnauthorizedException(string message) : base("UNAUTHORIZED",message) { }
+    }
 }
