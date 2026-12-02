@@ -13,15 +13,18 @@ public sealed class GoogleLoginHandler
     private readonly IGoogleTokenValidator _googleTokenValidator;
     private readonly IUserRepository _userRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly GoogleProfilePictureImporter _pictureImporter;
 
     public GoogleLoginHandler(
         IGoogleTokenValidator googleTokenValidator,
         IUserRepository userRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        GoogleProfilePictureImporter pictureImporter)
     {
         _googleTokenValidator = googleTokenValidator;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
+        _pictureImporter = pictureImporter;
     }
 
     public async Task<AuthenticatedUserDto> HandleAsync(
@@ -45,7 +48,11 @@ public sealed class GoogleLoginHandler
 
         user.EnsureCanLogin();
 
+        // 1. The login/sign-up is committed first, so it never depends on the picture
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // 2. Best effort, in its own transaction: a failure here is only logged
+        await _pictureImporter.ImportIfMissingAsync(user, identity.PictureUrl, cancellationToken);
 
         return new AuthenticatedUserDto(user.Id, user.Name, user.Email.Value);
     }

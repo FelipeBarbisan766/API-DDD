@@ -14,6 +14,7 @@ public class User : AggregateRoot, IAuditable, ISoftDeletable
     public string? Surname { get; private set; }
     public Email Email { get; private set; } = null!;
     public Password? Password { get; private set; }
+    public ProfileImage? ProfileImage { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime? UpdatedAt { get; private set; }
     public DateTime? DeletedAt { get; private set; }
@@ -25,6 +26,7 @@ public class User : AggregateRoot, IAuditable, ISoftDeletable
 
     public bool IsEmailConfirmed => EmailConfirmedAt is not null;
     public bool HasPassword => Password is not null;
+    public bool HasProfileImage => ProfileImage is not null;
 
     private User() { }
 
@@ -193,5 +195,9 @@ public class User : AggregateRoot, IAuditable, ISoftDeletable
     private static string? NormalizeSurname(string? surname)
     {
         return string.IsNullOrWhiteSpace(surname) ? null : surname.Trim();
+    }
+    public void ChangeProfileImage(ProfileImage newImage)
+    {
+        ProfileImage = newImage ?? throw new ArgumentNullException(nameof(newImage));
     }
 }
