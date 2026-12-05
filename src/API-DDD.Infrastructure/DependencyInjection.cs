@@ -64,7 +64,10 @@ public static class DependencyInjection
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICookieAuthService, CookieAuthService>();
-
+        services.Configure<PersonalDataProtectionOptions>(configuration.GetSection(PersonalDataProtectionOptions.SectionName));
+        services.AddSingleton<ICpfProtector, AesGcmCpfProtector>();
+        services.AddSingleton(TimeProvider.System);
+        
         return services;
     }
 
