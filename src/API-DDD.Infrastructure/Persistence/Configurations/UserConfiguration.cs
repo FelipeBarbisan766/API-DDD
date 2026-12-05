@@ -11,6 +11,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
     public const string ExternalLoginUniqueIndexName = "IX_UserExternalLogins_Provider_ProviderUserId";
 
     private const string ExternalLoginOwnerKey = "UserId";
+    public const string CpfUniqueIndexName = "IX_Users_CpfHash";
 
     public void Configure(EntityTypeBuilder<User> builder)
     {
@@ -48,6 +49,26 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
         ConfigureVerificationCode(builder);
         ConfigureExternalLogins(builder);
+
+
+        builder.Property(u => u.Phone)
+            .HasConversion(phone => phone!.Value, value => PhoneNumber.Create(value))
+            .HasColumnName("Phone")
+            .HasMaxLength(11);
+
+        builder.Property(u => u.BirthDate)
+            .HasConversion(birthDate => birthDate!.Value, value => BirthDate.FromStorage(value))
+            .HasColumnName("BirthDate");
+
+        builder.OwnsOne(u => u.ProtectedCpf, cpf =>
+        {
+            cpf.Property(c => c.Encrypted).HasColumnName("CpfEncrypted").HasMaxLength(100);
+            cpf.Property(c => c.Hash).HasColumnName("CpfHash").HasMaxLength(64);
+            cpf.HasIndex(c => c.Hash)
+                .IsUnique()
+                .HasFilter("[CpfHash] IS NOT NULL") // many users without CPF are allowed
+                .HasDatabaseName(CpfUniqueIndexName);
+        });
     }
 
     private static void ConfigureVerificationCode(EntityTypeBuilder<User> builder)
@@ -100,7 +121,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasConversion(image => image!.FileName, fileName => ProfileImage.Create(fileName))
             .HasColumnName("ProfileImageFileName")
             .HasMaxLength(ProfileImage.MaxFileNameLength);
-        
+
         builder.Navigation(user => user.ExternalLogins)
             .UsePropertyAccessMode(PropertyAccessMode.Field);
     }

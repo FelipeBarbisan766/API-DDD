@@ -15,6 +15,10 @@ public class User : AggregateRoot, IAuditable, ISoftDeletable
     public Email Email { get; private set; } = null!;
     public Password? Password { get; private set; }
     public ProfileImage? ProfileImage { get; private set; }
+    public PhoneNumber? Phone { get; private set; }
+    public BirthDate? BirthDate { get; private set; }
+    public ProtectedCpf? ProtectedCpf { get; private set; }
+    public bool IsMinor(DateOnly today) => BirthDate?.IsMinorOn(today) ?? false;
     public DateTime CreatedAt { get; private set; }
     public DateTime? UpdatedAt { get; private set; }
     public DateTime? DeletedAt { get; private set; }
@@ -199,5 +203,11 @@ public class User : AggregateRoot, IAuditable, ISoftDeletable
     public void ChangeProfileImage(ProfileImage newImage)
     {
         ProfileImage = newImage ?? throw new ArgumentNullException(nameof(newImage));
+    }
+    public void UpdatePersonalData(PhoneNumber? phone, BirthDate? birthDate, ProtectedCpf? protectedCpf)
+    {
+        Phone = phone;
+        BirthDate = birthDate;
+        ProtectedCpf = protectedCpf;
     }
 }

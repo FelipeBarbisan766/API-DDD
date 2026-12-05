@@ -23,7 +23,8 @@ public static class DependencyInjection
         services.AddScoped<UploadProfileImageHandler>();
         services.AddScoped<GetMeHandler>();
         services.AddScoped<IDomainEventHandler<VerificationCodeIssuedEvent>, SendVerificationCodeEmailHandler>();
-
+        services.AddScoped<UpdatePersonalDataHandler>();
+        
         return services;
     }
 }

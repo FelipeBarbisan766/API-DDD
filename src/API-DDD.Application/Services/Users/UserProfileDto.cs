@@ -6,4 +6,8 @@ public sealed record UserProfileDto(
     string? Surname,
     string Email,
     string? ProfileImageUrl,
-    bool IsEmailConfirmed);
+    bool IsEmailConfirmed,
+    string? Phone,
+    DateOnly? BirthDate,
+    string? MaskedCpf,
+    bool IsMinor);

@@ -41,4 +41,6 @@ public sealed class UserRepository : IUserRepository
     {
         await _context.Users.AddAsync(user, cancellationToken);
     }
+    public Task<bool> ExistsByCpfHashAsync(string cpfHash, Guid excludingUserId, CancellationToken cancellationToken) =>
+        _context.Users.AnyAsync(u => u.ProtectedCpf!.Hash == cpfHash && u.Id != excludingUserId, cancellationToken);
 }
